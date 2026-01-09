@@ -1,0 +1,16 @@
+{
+	"required": true,
+	"package": "net.sovetov.stonecutterpreview.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [
+		"StonecutterScreenMixin",
+		"HandledScreenAccessor",
+		"StonecutterScreenTextureMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

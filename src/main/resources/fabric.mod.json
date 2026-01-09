@@ -1,0 +1,37 @@
+{
+	"schemaVersion": 1,
+	"id": "stonecutter-preview",
+	"version": "${version}",
+	"name": "Stonecutter Preview",
+	"description": "Shows enlarged block preview in stonecutter GUI",
+	"authors": [
+		"Sovetov"
+	],
+	"contact": {
+		"homepage": "https://github.com/Sovetov7",
+		"sources": "https://github.com/Sovetov7/StoneCutter-Preview-1.21.X"
+	},
+	"license": "CC0-1.0",
+	"icon": "assets/stonecutter-preview/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"main": [
+			"net.sovetov.stonecutterpreview.StonecutterPreview"
+		],
+		"fabric-datagen": [
+			"net.sovetov.stonecutterpreview.StonecutterPreviewDataGenerator"
+		],
+		"client": [
+			"net.sovetov.stonecutterpreview.StonecutterPreviewClient"
+		]
+	},
+	"mixins": [
+		"stonecutter-preview.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.18.4",
+		"minecraft": "~1.21",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
