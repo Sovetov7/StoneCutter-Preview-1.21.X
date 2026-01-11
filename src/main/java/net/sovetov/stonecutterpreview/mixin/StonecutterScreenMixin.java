@@ -5,21 +5,29 @@ import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.StonecutterScreen;
-import net.minecraft.client.render.DiffuseLighting;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.*;
 import net.minecraft.client.render.block.BlockRenderManager;
+import net.minecraft.client.render.model.BakedModel;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemStack;
+import net.minecraft.screen.StonecutterScreenHandler;
+import net.minecraft.text.Text;
 import net.minecraft.util.math.RotationAxis;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import net.minecraft.client.render.OverlayTexture;
 
 @Mixin(StonecutterScreen.class)
 public abstract class StonecutterScreenMixin {
+
+    @Unique
+    private BlockState lastValidState;
+
+    @Unique
+    private ItemStack lastOutput = ItemStack.EMPTY;
 
     @Inject(method = "drawBackground", at = @At("TAIL"))
     private void renderPreviews(
@@ -32,32 +40,67 @@ public abstract class StonecutterScreenMixin {
         StonecutterScreen screen = (StonecutterScreen) (Object) this;
         HandledScreenAccessor accessor = (HandledScreenAccessor) screen;
 
-        ItemStack output = screen.getScreenHandler().getSlot(1).getStack();
-        if (output.isEmpty() || !(output.getItem() instanceof BlockItem blockItem)) {
+        StonecutterScreenHandler handler = (StonecutterScreenHandler) screen.getScreenHandler();
+
+        ItemStack input = handler.getSlot(0).getStack();
+        ItemStack output = handler.getSlot(1).getStack();
+
+        int selectedRecipe = handler.getSelectedRecipe();
+
+        if (input.isEmpty() && output.isEmpty()) {
+            lastValidState = null;
+            lastOutput = ItemStack.EMPTY;
             return;
         }
-        BlockState state = blockItem.getBlock().getDefaultState();
-        if (state.isAir()) {
-            return;
+
+        if (!output.isEmpty()) {
+            if (output.getItem() instanceof BlockItem blockItem) {
+                lastValidState = blockItem.getBlock().getDefaultState();
+            }else if(!(output.getItem() instanceof BlockItem)) lastValidState = null;
+            lastOutput = output.copy();
         }
-        int guiX = accessor.getX();
-        int guiY = accessor.getY();
 
-        // Центр output-слота
-        int centerX = guiX + 116 + 25;
-        int centerY = guiY + 35 + 8;
+        ItemStack displayStack = output;
+        if (output.isEmpty() && !input.isEmpty() && selectedRecipe >= 0 && !lastOutput.isEmpty()) {
+            displayStack = lastOutput; // визуально показываем кэш
+            System.out.println("StonecutterPreview: использован кэшированный output: " + lastOutput);
+        }
 
-        // Сохраняем текущие настройки рендера
-        MatrixStack matrices = context.getMatrices();
-        matrices.push();
+        if (!displayStack.isEmpty()) {
+            int guiX = accessor.getX();
+            int guiY = accessor.getY();
+            int slotX = guiX + 143;
+            int slotY = guiY + 33;
 
-        // Верхний превью (сверху)
-        renderBlock(context, state, centerX, centerY - 17, 20f, true);
+            context.drawItem(displayStack, slotX, slotY);
 
-        // Нижний превью (сбоку)
-        renderBlock(context, state, centerX, centerY + 33, 20f, false);
+            if (displayStack.getCount() > 1) {
+                String countText = String.valueOf(displayStack.getCount());
+                context.getMatrices().push(); // сохраняем матрицу
+                context.getMatrices().translate(0, 0, 200);
+                context.drawText(
+                        MinecraftClient.getInstance().textRenderer,
+                        Text.literal(countText),
+                        slotX + 17 - MinecraftClient.getInstance().textRenderer.getWidth(countText),
+                        slotY + 9,
+                        0xFFFFFF,
+                        true
+                );
+            }
+        }
 
-        matrices.pop();
+        if (lastValidState == null) {
+            return;
+        }else {
+            int guiX = accessor.getX();
+            int guiY = accessor.getY();
+
+            int centerX = guiX + 116 + 25;
+            int centerY = guiY + 35 + 8;
+
+            renderBlock(context, lastValidState, centerX, centerY - 37, 20f, true);
+            renderBlock(context, lastValidState, centerX, centerY + 33, 20f, false);
+        }
     }
 
     private void renderBlock(
@@ -71,57 +114,38 @@ public abstract class StonecutterScreenMixin {
         MinecraftClient client = MinecraftClient.getInstance();
         BlockRenderManager renderer = client.getBlockRenderManager();
         MatrixStack matrices = context.getMatrices();
-        // Сохраняем текущие матрицы
+
+        BlockRenderManager brm = client.getBlockRenderManager();
+
         matrices.push();
-        matrices.translate(x, y, 200);
-        // Применяем масштаб
+        matrices.translate(x, y, 300);
         matrices.scale(scale, scale, scale);
 
         if (isTop) {
-            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(90));
+            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(270));
         } else {
             matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(180));
             matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(90));
         }
-        // Получаем текущий стэк матриц
-        org.joml.Matrix4fStack modelViewStack = RenderSystem.getModelViewStack();
-
-        // Сохраняем текущую матрицу
-        modelViewStack.pushMatrix();
-
-        // Умножаем на нашу матрицу преобразований
-        modelViewStack.mul(matrices.peek().getPositionMatrix());
-
-        // Применяем изменения
-        RenderSystem.applyModelViewMatrix();
-
-        // Включаем освещение
-        DiffuseLighting.enableGuiDepthLighting();
         RenderSystem.enableDepthTest();
 
-        VertexConsumerProvider.Immediate vertexConsumers =
+        VertexConsumerProvider.Immediate consumers =
                 client.getBufferBuilders().getEntityVertexConsumers();
 
-        int light = 0xF000F0;
+        BakedModel model = brm.getModel(state);
 
-        renderer.renderBlockAsEntity(
+        brm.getModelRenderer().render(
+                matrices.peek(),
+                consumers.getBuffer(RenderLayers.getBlockLayer(state)),
                 state,
-                new MatrixStack(),
-                vertexConsumers,
-                light,
+                model,
+                1.0f, 1.0f, 1.0f,
+                LightmapTextureManager.MAX_LIGHT_COORDINATE,
                 OverlayTexture.DEFAULT_UV
         );
 
-        vertexConsumers.draw();
-
-        // Восстанавливаем матрицу
-        modelViewStack.popMatrix();
-        RenderSystem.applyModelViewMatrix();
-        // Восстанавливаем состояние
+        consumers.draw();
         RenderSystem.disableDepthTest();
-        // Явно сбрасываем освещение
-        DiffuseLighting.disableGuiDepthLighting();
-        DiffuseLighting.enableGuiDepthLighting();
 
         matrices.pop();
     }
