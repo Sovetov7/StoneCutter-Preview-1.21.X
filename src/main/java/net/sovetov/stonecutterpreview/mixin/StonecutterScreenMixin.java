@@ -2,6 +2,7 @@ package net.sovetov.stonecutterpreview.mixin;
 
 import net.minecraft.block.Block;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.StonecutterScreen;
 import net.minecraft.client.render.RenderLayer;
@@ -74,7 +75,7 @@ public abstract class StonecutterScreenMixin {
         int slotX = guiX + 143;
         int slotY = guiY + 33;
 
-        context.drawSpriteStretched(RenderLayer::getGuiTextured, topSprite, slotX - 2, slotY - 27, 20, 20);
-        context.drawSpriteStretched(RenderLayer::getGuiTextured, sideSprite, slotX - 2, slotY + 23, 20, 20);
+        context.drawSpriteStretched(RenderPipelines.GUI_TEXTURED, topSprite, slotX - 2, slotY - 27, 20, 20);
+        context.drawSpriteStretched(RenderPipelines.GUI_TEXTURED, sideSprite, slotX - 2, slotY + 23, 20, 20);
     }
 }
