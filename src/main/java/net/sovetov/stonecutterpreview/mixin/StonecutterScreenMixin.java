@@ -5,7 +5,6 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.StonecutterScreen;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.texture.MissingSprite;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.texture.SpriteAtlasTexture;
@@ -17,10 +16,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
 import java.util.Arrays;
 import java.util.List;
-import java.util.function.Function;
 
 @Mixin(StonecutterScreen.class)
 public abstract class StonecutterScreenMixin {
@@ -55,20 +52,20 @@ public abstract class StonecutterScreenMixin {
         System.out.println("[StonecutterPreview] blockId = " + blockId);
 
         MinecraftClient client = MinecraftClient.getInstance();
-        Function<Identifier, Sprite> atlas =
-                client.getSpriteAtlas(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE);
+
+        SpriteAtlasTexture atlas = (SpriteAtlasTexture) client.getTextureManager()
+                .getTexture(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE);
 
         Identifier topId  = Identifier.of("minecraft", "block/" + blockId + "_top");
         Identifier sideId = Identifier.of("minecraft", "block/" + blockId + "_side");
         Identifier baseId = Identifier.of("minecraft", "block/" + blockId);
 
-        Sprite missing = atlas.apply(MissingSprite.getMissingSpriteId());
+        Sprite missing = atlas.getSprite(MissingSprite.getMissingSpriteId());
+        Sprite topSprite  = atlas.getSprite(topId);
+        Sprite sideSprite = atlas.getSprite(sideId);
 
-        Sprite topSprite  = atlas.apply(topId);
-        Sprite sideSprite = atlas.apply(sideId);
-
-        if (topSprite == missing) topSprite = atlas.apply(baseId);
-        if (sideSprite == missing) sideSprite = atlas.apply(baseId);
+        if (topSprite == missing) topSprite = atlas.getSprite(baseId);
+        if (sideSprite == missing) sideSprite = atlas.getSprite(baseId);
 
         int guiX = accessor.getX();
         int guiY = accessor.getY();
